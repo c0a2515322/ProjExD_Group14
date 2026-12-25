@@ -1,72 +1,79 @@
 # ロケット箸つかみ
 
-プロジェクト演習D・14班（`ProjExD_Group14`）
-
-## 実行環境の必要条件
-
-- Python 3.10 以上、Pygame、OpenGL の互換モード（GLSL 1.20）が使える環境
-- 動作確認済みの環境は Windows、Python 3.13.12、Pygame 2.6.1
-
-試作版は別途用意した `main.py` だけで動きます。画像はファイルに収録し、効果音は起動時に生成します。
-
-Pygame が未導入の場合は、先に `python -m pip install pygame==2.6.1` を実行してください。
-次に、`main.py` のあるフォルダでゲームを起動します。
-
-```powershell
-python main.py
-```
-
-打ち上げから回収までを自動で試すには `python main.py --demo` を実行します。
+プロジェクト演習D　14班　[共通リポジトリ](https://github.com/c0a2515322/ProjExD_Group14)
 
 ## ゲームの概要
 
-打ち上げたロケットの下段（ブースター）を操縦し、地上のタワーにある2本のアーム「箸」でつかむ3Dゲームです。
-障害物を避けながら固定された箸の真上に機体を合わせ、限られた燃料で降下速度を調整します。
+種子島の発射場からロケットを打ち上げ、分離したブースターを2本のアーム「箸」でつかむ3Dゲームです。降下中に障害物をかわし、残った燃料で減速してアームの中央を目指します。
 
-## ゲームの遊び方
+## 実行環境の必要条件
 
-1. `Enter` で打ち上げます。高度約70,000 mで上段が分離し、ブースターは最高点を通過して降下します。
-2. 帰還中は `WASD` または矢印キーで鳥やUFOを避けます。高度約810 mで自動逆噴射が始まります。
-3. 高度184 mで「アームまで」の表示に切り替わると、逆噴射も手動になります。右上の白いひし形を中央に合わせ、「SPACE で減速」が出たら `Space` を押して速度を落とします。
+Python 3.10以上、Pygame 2.6.1、OpenGL互換プロファイル（GLSL 1.20対応）が必要です。Windows、Python 3.13.12で動作を確認しています。`fig` と `sound` も一緒に使います。
 
-箸の高さを通過する瞬間に、機体の中心が **左右のずれ7 m以内・前後のずれ4.6 m以内** に収まり、**降下速度が6 m/s以下** なら回収成功です。条件を一つでも外すか、タワーに衝突するか、HPが0になると回収失敗です。
+`ex5` で次のコマンドを実行します。Pygameが入っている場合は2行目だけで起動できます。
 
-初めて遊ぶときは `T` で回収練習を始め、`V` で真上から見ると、機体と箸の前後のずれを確認しやすくなります。
+```powershell
+python -m pip install pygame==2.6.1
+python -B main.py
+```
 
-| 操作 | 動作 |
-| --- | --- |
-| `Enter` | 打ち上げ。失敗後は手動回収から再挑戦、成功後は次の打ち上げ |
-| `T` | タイトル画面または結果画面から、手動回収を練習 |
-| `W` / `S`、`A` / `D` または矢印キー | カメラから見て奥・手前、左・右に移動 |
-| `Space` | 手動回収中に押している間、燃料を使って逆噴射 |
-| マウスのドラッグ / ホイール | 視点の回転 / 拡大・縮小 |
-| `V` / `C` | 真上からの視点 / 標準視点 |
-| `P` / `R` | 帰還・手動回収中の一時停止と再開 / タイトルに戻る |
-| `M` / `Esc` | 消音の切り替え / 終了 |
+## 遊び方
+
+1. ホームで「ゲーム開始」を選び、発射台で `Space` を押します。約15秒で高度約70 kmに達し、上段が分離します。
+2. 横からの視点で `A` / `D` または左右キーを使って移動します。`Space` を押している間は逆噴射して燃料を消費します。
+3. 視点が斜め上に移ったら `WASD` または方向キーで前後左右を調整します。地上32 mのアームに達する前に逆噴射して減速します。
+
+`R` で降下から再挑戦、`P` で一時停止します。描画が重い場合はホーム右上の「軽」をクリックします。
 
 ## ゲームの実装
 
 ### 共通基本機能
 
-- `Game` が打ち上げ、上段分離、帰還、手動回収、成功・失敗の進行を管理します。
-- `Rocket` に機体の位置・速度・燃料を保持し、重力、空気抵抗、逆噴射から高度と速度を更新します。
-- `Scene` と `Camera` が機体、地球、固定タワーを3Dで描画し、回収に成功すると箸が閉じます。
+[main.py](main.py) が発射待機、上昇、分離、降下、回収、再挑戦を管理します。[engine.py](engine.py) が飛行の物理演算、接触の検出、3D描画、効果音、画面と入力を担当します。
+
+共通版では、障害物を2組4体と気球を1個だけ出します。接触しても耐久度と得点は変化しません。雲は背景に見えます。計器は箸との高低差と上向きを正とする鉛直速度を表示します。簡易回収の条件は、アーム通過時の中心からの距離が4 m以内、全方向を合わせた速さが6 m/s以下です。
+
+共通コードと `features` のひな型には生成AIを使用しました。下の表は実装予定です。各自の機能ブランチで担当の処理を自分で実装し、担当欄に実装内容と確認結果を追記します。
 
 ### 分担追加機能
 
-試作版は生成AIを使って作成しました。以下は5人の分担案です。各自の機能ブランチで担当欄を記入し、自分で実装した内容と確認方法を追記します。
+| 機能 | 担当者 | 開くファイル | 実装と確認のポイント |
+| --- | --- | --- | --- |
+| ① 障害物・得点 | 未定 | [obstacles.py](features/obstacles.py) | 編隊の出現、接触と極限回避の区別、撃破・連続成功・回収の得点。接触後に連続加点が切れるか試す。 |
+| ② 耐久度・爆発 | 未定 | [damage.py](features/damage.py) | 被弾、無敵時間、修理、地上で燃える燃料の量。最初の編隊に当たり、次の気球で回復を試す。耐久度0と100も確認する。 |
+| ③ 雲 | 未定 | [clouds.py](features/clouds.py) | 2層の高さ、視点と雲の流れ、雲の中で機体を隠す範囲。上下の雲を抜けるたびに再び機体が見え、雲の中でも動かせるか試す。 |
+| ④ 回収判定 | 未定 | [landing.py](features/landing.py) | タワーとの接触、左右・前後・降下速度・水平速度による回収と失敗理由。各上限ちょうどと、少し超えた場合を試す。 |
+| ⑤ 計器・スタビライザー | 未定 | [instruments.py](features/instruments.py) | 地面基準の高度、速度の向きと表示精度、機体の傾き。上昇から降下に移る瞬間と左右に切り返す動作を試す。 |
 
-| 機能 | 担当 | 実装予定の動作と確認方法 |
-| --- | --- | --- |
-| 障害物 | 未定 | 鳥・アザラシ・UFOが飛行経路を横切る。奥行きを変えて、接触とすれ違いを確認する。 |
-| HP・爆発 | 未定 | 接触時にHPが減り、0になると機体が爆発する。再挑戦でHPが100に戻ることを確認する。 |
-| 雲・突風 | 未定 | 雲が流れ、突風の予告後に機体が流される。風が収まると通常の操縦に戻る。 |
-| 着陸ヒント | 未定 | 右上に箸までの方向と距離を表示する。前後と左右の両方が許容範囲に入ると「位置一致」に変わる。 |
-| 高度計・速度計・スタビライザー | 未定 | 高さと縦速度を表示する。移動キーを離すと機体の傾きと横滑りが徐々に収まる。 |
+### 実装時のメモ
 
-### メモ
+- ひな型の仮の戻り値を自分の処理に置き換えます。関数名、引数の順と単位は共有します。必要に応じて担当ファイルに補助関数を追加できます。
+- ①の `should_spawn` と `pass_result`、④の `miss_reason`、⑤の `altitude` は、`None` を返す間だけ共通版の仮処理が動きます。実装したら戻り値の型ヒントも合わせます。③の `cloud_pass` は雲の外で `None` を返します。
+- 変数と関数は `snake_case`、定数は `UPPER_CASE`、インデントは半角スペース4つ。型ヒント、docstring、判断の理由や単位が伝わるコメントを添えます。
+- ゲームを起動せずに関数を試す場合は `ex5` で `python -B` を起動します。例として `from features import damage` の後に `damage.repair(95)` と入力し、気球の効果を確認できます。
+- `python -B main.py --headless --resolution 864x512` で、画面を出さずに打ち上げから回収まで試せます。OpenGL環境は必要です。成功すると `CAPTURED`、失敗すると `CRASH` が表示されます。
 
-- `Rocket.height` は箸の高さを0 mとします。箸は地上32 mにあるので、高度184 mで手動回収に入ると「アームまで」は152 mです。
-- `Rocket.vy` は上昇を正とします。回収判定と着陸ヒントは `get_landing_hint()` の判定結果を共有します。
-- ゲームの参考にした作品は [SpaceX Starship The Game](https://starshipthegame.spacex.com/) です。
-- 地表には [NASA Blue Marble Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/) を使い、空気密度は [NASA資料の標準大気表 4.1.1](https://ntrs.nasa.gov/api/citations/20070032693/downloads/20070032693.pdf#page=16) をもとに計算します。
+## 参考資料・素材
+
+- ゲームの参考作品は [SpaceX Starship The Game](https://starshipthegame.spacex.com/) です。空気密度の計算には [NASA の標準大気表 4.1.1](https://ntrs.nasa.gov/api/citations/20070032693/downloads/20070032693.pdf#page=16) を参照しました。
+- 広域の地表は [NASA Blue Marble Next Generation](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/)、九州周辺の標高は [NOAA NCEI ETOPO 2022](https://doi.org/10.25921/fd45-gt74) を加工しました。
+- 種子島の標高は [国土地理院の標高タイル（DEM5A・DEM10B）](https://maps.gsi.go.jp/development/demtile.html) を加工しました。
+- 九州・大隅諸島・発射場沿岸は [ESA WorldCover Sentinel-2 2021](https://esa-worldcover.org/en/data-access) の反射率データを切り出し、水域判定と色変換を行いました。© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium. [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- 環境音と効果音は Sound で制作した音源を編集しました。
+
+### 地表データの加工と出典
+
+種子島南東部の起伏は地理院タイル「標高タイル（DEM5A・DEM10B）」を加工して作成。
+出典：国土地理院 https://maps.gsi.go.jp/development/demtile.html
+海岸・植生は衛星の反射率と標高から推定し、発射場付近はゲーム用に造成。樹冠や道路は演出。
+九州・大隅諸島・発射場沿岸の地表と汀線は ESA WorldCover Sentinel-2 2021 の反射率から作成（切り出し・水域判定・色変換）。
+© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021)
+processed by ESA WorldCover consortium. CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+https://esa-worldcover.org/en/data-access  https://doi.org/10.5281/zenodo.7254221
+https://registry.opendata.aws/esa-worldcover-vito-composites/ （日本域の取得日 2026-12-25）
+九州周辺の地形は NOAA NCEI, ETOPO 2022 15 Arc-Second Global Relief Model
+（doi:10.25921/fd45-gt74、2026-12-25 取得）から海面より高い部分を切り出し標高を量子化したもの。
+https://www.ncei.noaa.gov/products/etopo-global-relief-model
+日本列島と広域の地表は NASA Earth Observatory の Blue Marble Next Generation
+（2004年8月の D1 タイルおよび全世界の観測合成、陸上地形・海底地形の陰影付き）。
+https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/
